@@ -302,6 +302,14 @@ section.contact{background:var(--forest-deep);color:#fff;padding:104px 0 88px}
 @media (max-width:800px){section.contact{padding:72px 0 64px}}
 footer{background:var(--forest-deep);color:#93AFA2;font-size:13.5px;padding:20px 0 32px;border-top:1px solid rgba(255,255,255,.1)}
 footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+/* Justified prose: running text only (never headings, labels, chips, tables or short lines).
+   Phones keep left-aligned text: a column that narrow cannot be justified without visible gaps. */
+@media (min-width:700px){
+  .lede,.section-head p:last-child,.project-head p:not(.kind):not(.meta),.steps li,.aside,
+  .card > p:not(.kind):not(.meta),details .inner p,details .inner li,.role li,.contact .lead,.questions li{
+    text-align:justify;hyphens:auto;-webkit-hyphens:auto;hyphenate-limit-chars:6 3 2;text-wrap:wrap}
+}
+.just-off{text-align:left!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
@@ -675,7 +683,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     <div class="role">
       <div>
         <p class="org">Africa Digital Media Institute (ADMI)</p>
-        <p class="title">Intern, Admissions and Academic Records</p>
+        <p class="title">Data Quality Analyst, Admissions &amp; Academic Records</p>
         <p class="when">Feb 2026 – Present</p>
       </div>
       <ul>
@@ -894,6 +902,60 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     },{rootMargin:'-45% 0px -50% 0px'});
     Object.keys(links).concat(['top']).forEach(function(k){var s=document.getElementById(k);if(s)io.observe(s)});
   }
+})();
+// Justified text polish: where a line would need visibly wide word gaps at the current width,
+// nudge that item's letter spacing by a fraction of a pixel; if no nudge fixes it, leave the item ragged.
+(function(){
+  var SEL='.lede,.section-head p:last-child,.project-head p:not(.kind):not(.meta),.steps li,.aside,.card > p:not(.kind):not(.meta),details .inner p,details .inner li,.role li,.contact .lead,.questions li';
+  var mq=window.matchMedia?window.matchMedia('(min-width: 700px)'):null;
+  function stretch(el){
+    // Lay the item out left-aligned and measure, line by line, how far words would have to spread.
+    var cs=getComputedStyle(el),fs=parseFloat(cs.fontSize),box=el.getBoundingClientRect();
+    var right=box.right-parseFloat(cs.paddingRight),lines=[],walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,re=/\S+/g,m;
+    while((n=walker.nextNode())){
+      re.lastIndex=0;
+      while((m=re.exec(n.data))){
+        var r=document.createRange();r.setStart(n,m.index);r.setEnd(n,m.index+m[0].length);
+        var rects=r.getClientRects();
+        for(var i=0;i<rects.length;i++){
+          var c=rects[i];if(!c.width)continue;
+          var L=lines.length?lines[lines.length-1]:null;
+          if(!L||Math.abs(c.top-L.top)>fs*0.6){L={top:c.top,right:c.right,words:0};lines.push(L)}
+          L.right=Math.max(L.right,c.right);L.words++;
+        }
+      }
+    }
+    var worst=0;
+    for(var k=0;k<lines.length-1;k++){
+      var gaps=lines[k].words-1;if(gaps<1)continue;
+      worst=Math.max(worst,(right-lines[k].right)/gaps/(fs*0.27));
+    }
+    return {worst:worst,count:lines.length};
+  }
+  function tune(){
+    var els=document.querySelectorAll(SEL),on=!mq||mq.matches;
+    for(var i=0;i<els.length;i++){
+      var el=els[i];el.classList.remove('just-off');el.style.letterSpacing='';
+      if(!on||!el.offsetParent)continue;
+      el.style.textAlign='left';
+      var base=stretch(el),best={ls:0,worst:base.worst};
+      if(base.worst>1){
+        [-0.2,-0.1,0.1,0.2,-0.3,0.3].forEach(function(ls){
+          el.style.letterSpacing=ls+'px';
+          var s=stretch(el);
+          if(s.count<=base.count&&s.worst<best.worst-0.05)best={ls:ls,worst:s.worst};
+        });
+      }
+      el.style.letterSpacing=best.ls?best.ls+'px':'';
+      el.style.textAlign='';
+      if(best.worst>1.5)el.classList.add('just-off');
+    }
+  }
+  var t;function later(){clearTimeout(t);t=setTimeout(tune,150)}
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(tune);else window.addEventListener('load',tune);
+  window.addEventListener('resize',later);
+  // Collapsed sections lay out only when opened
+  document.addEventListener('toggle',function(e){if(e.target.tagName==='DETAILS')later()},true);
 })();
 </script>
 </body>
